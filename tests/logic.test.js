@@ -124,3 +124,15 @@ test('Pokémon search forgives punctuation and puts name starts first', () => {
   assert.deepEqual(found('mew'), ['Mewtwo', 'Mew']);
   assert.deepEqual(found('?'), []);
 });
+
+test('HM learners match the games, and only caught Pokémon are listed', () => {
+  assert.deepEqual(L.HMS, ['cut', 'fly', 'surf', 'strength', 'flash', 'smash', 'waterfall']);
+  L.HMS.forEach(hm => assert.equal(ITEMS[hm].group, 'hm'));
+  const caught = new Set(['Charmander', 'Charizard', 'Lapras', 'Magikarp', 'Mew'].map(dex));
+  const learners = hm => L.hmLearners(hm, caught).map(e => NAMES[e.dex - 1]);
+  assert.deepEqual(learners('fly'), ['Charizard', 'Mew']);
+  assert.deepEqual(learners('surf'), ['Lapras', 'Mew']);
+  assert.deepEqual(learners('cut'), ['Charmander', 'Charizard', 'Mew']);
+  assert.deepEqual(L.hmLearners('surf', caught)[0].also, ['strength', 'smash', 'waterfall']);
+  assert.deepEqual(L.hmLearners('surf', new Set()), []);
+});

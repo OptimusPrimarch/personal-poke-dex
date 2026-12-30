@@ -36,6 +36,7 @@
   let foeText = '';
   let foeDex = null;
   let pickedType = null;
+  let pickedHm = null;
   let filters = { text: '', show: 'missing', range: 'kanto' };
 
   /** Makes a change, saves it, redraws, and offers Undo when there is a message. */
@@ -231,6 +232,26 @@
       ${typeGrid()}`;
   }
 
+  // ---------- HMs ----------
+
+  function hmCard(hm, have, caught) {
+    const { name, hint, badge } = ITEMS[hm];
+    const learners = L.hmLearners(hm, caught);
+    let note = '';
+    if (!have.has(hm)) note = `You don’t have this HM yet. Where to get it: ${hint}.`;
+    else if (!have.has(badge)) note = `You need the ${itemName(badge)} to use it outside battle.`;
+    return `${note ? `<p class="note">${note}</p>` : ''}
+      <h2>${learners.length ? `${learners.length} of your Pokémon can learn ${name}` : `None of your Pokémon can learn ${name} yet`}</h2>
+      ${learners.length ? list(learners.map(({ dex, also }) => `<li class="mon">${sprite(dex)}<span class="text"><span class="name">${nameOf(dex)}</span>
+        ${also.length ? `<span class="detail">Also ${also.map(itemName).join(', ')}</span>` : ''}</span></li>`)) : ''}`;
+  }
+
+  function hmsView(game, have, caught) {
+    return `<h1>Who can learn an HM?</h1><p class="lede">Pick an HM to see which Pokémon you’ve caught can learn it.</p>
+      <div class="picker hms">${L.HMS.map(hm => `<button id="hm-${hm}" data-hm="${hm}" aria-pressed="${hm === pickedHm}">${itemName(hm)}</button>`).join('')}</div>
+      <div id="hm-result" aria-live="polite">${pickedHm ? hmCard(pickedHm, have, caught) : ''}</div>`;
+  }
+
   function progressView(have) {
     const badge = ([id, item]) => `<button id="item-${id}" data-item="${id}" aria-pressed="${have.has(id)}">${item.name}</button>`;
     const row = ([id, item]) => {
@@ -267,7 +288,7 @@
     const kanto = game.caught.filter(d => d <= 151).length;
     $('#count').innerHTML = `<b>${kanto}</b> of 151 caught`;
 
-    const views = { here: hereView, next: nextView, dex: dexView, types: typesView };
+    const views = { here: hereView, next: nextView, dex: dexView, types: typesView, hms: hmsView };
     if (views[tab]) $('#view').innerHTML = views[tab](game, have, caught);
     if ($('#dex-text')) $('#dex-text').value = filters.text;
     if ($('#foe-text')) $('#foe-text').value = foeText;
@@ -307,6 +328,7 @@
     if (b.dataset.item) toggleItem(b.dataset.item);
     if (b.dataset.foe) { foeDex = Number(b.dataset.foe); foeText = nameOf(foeDex); draw(); }
     if (b.dataset.type) { pickedType = b.dataset.type === pickedType ? null : b.dataset.type; draw(); }
+    if (b.dataset.hm) { pickedHm = b.dataset.hm === pickedHm ? null : b.dataset.hm; draw(); }
     if (b.id === 'export') exportFile();
     if (b.id === 'import') $('#file').click();
   });

@@ -125,7 +125,11 @@ details.fold > summary { padding: .6rem 0; font-weight: 650; cursor: pointer; }
 .pick { width: 100%; border: 0; background: none; text-align: left; }
 .picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); gap: .4rem; }
 .picker .type { min-height: 44px; padding: 0 .2rem; }
-.picker [aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 1px; }
+.picker.hms { grid-template-columns: repeat(auto-fill, minmax(6.2rem, 1fr)); }
+.hms button { min-height: 48px; padding: 0 .25rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--card); }
+.hms [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 650; }
+#hm-result .note { margin: 1rem 0 0; }
+.picker .type[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 1px; }
 .grid { overflow-x: auto; }
 .grid table { border-collapse: separate; border-spacing: 1px; font-size: .75rem; }
 .grid th { background: var(--type); color: #fff; font-weight: 600; }

@@ -280,5 +280,11 @@
     change(() => { save = loaded; }, 'Save file loaded.');
   }
 
+  // Hosted version only: work offline, and ask the browser not to clear the save.
+  if (location.protocol === 'https:' || location.hostname === 'localhost') {
+    if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {});
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  }
+
   draw();
 })();

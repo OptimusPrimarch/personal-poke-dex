@@ -18,12 +18,13 @@ self.addEventListener('activate', event => {
 // 'no-cache' makes the browser check for a newer file, so old and new never mix.
 async function pageFile(request) {
   const cache = await caches.open(PAGE);
+  const key = request.url.split('?')[0]; // one saved copy per file
   try {
     const response = await fetch(request, { cache: 'no-cache', signal: AbortSignal.timeout(4000) });
-    if (response.ok) await cache.put(request, response.clone());
+    if (response.ok) await cache.put(key, response.clone());
     return response;
   } catch (error) {
-    const saved = await cache.match(request, { ignoreSearch: true });
+    const saved = await cache.match(key);
     if (saved) return saved;
     throw error;
   }

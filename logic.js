@@ -3,7 +3,7 @@
 // and `version` is 'fire' or 'leaf'.
 (function (root) {
   const node = typeof module !== 'undefined';
-  const { NAMES, EVOLUTIONS, WILD, TYPES, MATCHUPS, SPECIES_TYPES, TYPE_ABILITIES } = node ? require('./data.js') : DATA;
+  const { NAMES, EVOLUTIONS, WILD, TYPES, MATCHUPS, SPECIES_TYPES, TYPE_ABILITIES, HM_LEARNERS } = node ? require('./data.js') : DATA;
   const { ITEMS, METHODS, AREAS, BREEDING } = node ? require('./rules.js') : RULES;
 
   /** Which of `needs` are still missing. An HM also needs its badge. */
@@ -170,6 +170,16 @@
     return hits.filter(h => h.at >= 0).sort((a, b) => (a.at > 0) - (b.at > 0) || a.dex - b.dex).map(h => h.dex);
   }
 
-  const api = { TYPES, effect, foe, findPokemon, NAMES, missing, withPrerequisites, sources, lookout, nextAreas, evolvable, obtainable, areaIndex, waysToGet, trackable };
+  // ---------- HMs ----------
+
+  const HMS = Object.keys(HM_LEARNERS);
+
+  /** Caught Pokémon that can be taught this HM, each with the other HMs it can learn. */
+  function hmLearners(hm, caught) {
+    return HM_LEARNERS[hm].filter(dex => caught.has(dex))
+      .map(dex => ({ dex, also: HMS.filter(other => other !== hm && HM_LEARNERS[other].includes(dex)) }));
+  }
+
+  const api = { HMS, hmLearners, TYPES, effect, foe, findPokemon, NAMES, missing, withPrerequisites, sources, lookout, nextAreas, evolvable, obtainable, areaIndex, waysToGet, trackable };
   if (node) module.exports = api; else root.LOGIC = api;
 })(typeof window !== 'undefined' ? window : globalThis);

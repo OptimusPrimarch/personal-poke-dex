@@ -2,7 +2,7 @@
 """Regenerates data.js (you only need this if the data ever looks wrong).
 
 Reads a few files from the pret/pokefirered project, a reconstruction of the
-FireRed/LeafGreen source code, and writes the encounter and type tables the page uses.
+FireRed/LeafGreen source code, and writes the encounter, type and HM tables the page uses.
 
 Usage:  python3 tools/build_data.py
 """
@@ -23,6 +23,9 @@ TYPES = ["Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fighting", "Poi
          "Flying", "Psychic", "Bug", "Rock", "Ghost", "Dragon", "Dark", "Steel"]
 # Abilities that change how much damage a type does.
 TYPE_ABILITIES = {"LEVITATE", "FLASH_FIRE", "WATER_ABSORB", "VOLT_ABSORB", "THICK_FAT", "WONDER_GUARD"}
+# HMs in game order, with the ids rules.js uses for them.
+HMS = {"HM01_CUT": "cut", "HM02_FLY": "fly", "HM03_SURF": "surf", "HM04_STRENGTH": "strength",
+       "HM05_FLASH": "flash", "HM06_ROCK_SMASH": "smash", "HM07_WATERFALL": "waterfall"}
 IMPOSSIBLE_EVOS = {"EVO_FRIENDSHIP_DAY", "EVO_FRIENDSHIP_NIGHT", "EVO_BEAUTY"}
 
 
@@ -117,6 +120,21 @@ def species_types(dex):
     return types, abilities
 
 
+def hm_learners(dex):
+    """{HM: [dex no of every species that can be taught it]}"""
+    result, seen = {hm: [] for hm in HMS.values()}, set()
+    text = fetch("src/data/pokemon/tmhm_learnsets.h")
+    for name, body in re.findall(r"\[SPECIES_(\w+)\]\s*=\s*TMHM_LEARNSET\((.*?)\),\s*$", text, re.S | re.M):
+        if name not in dex:
+            continue
+        seen.add(name)
+        for hm, key in HMS.items():  # skips HM08 Dive, which these games never give you
+            if f"TMHM({hm})" in body:
+                result[key].append(dex[name])
+    assert seen == set(dex), "some species have no HM data"
+    return {hm: sorted(learners) for hm, learners in result.items()}
+
+
 def main():
     dex = national_dex()
     names = [pretty(n) for n in dex]
@@ -138,7 +156,9 @@ def main():
         f"const SPECIES_TYPES = {dump(types)};\n"
         "// dex no: [ability that changes matchups, 1 if it always has it]\n"
         f"const TYPE_ABILITIES = {dump(abilities)};\n"
-        "const DATA = { NAMES, EVOLUTIONS, WILD, TYPES, MATCHUPS, SPECIES_TYPES, TYPE_ABILITIES };\n"
+        "// HM, in game order: dex no of every Pokémon that can learn it\n"
+        f"const HM_LEARNERS = {dump(hm_learners(dex))};\n"
+        "const DATA = { NAMES, EVOLUTIONS, WILD, TYPES, MATCHUPS, SPECIES_TYPES, TYPE_ABILITIES, HM_LEARNERS };\n"
         "if (typeof module !== 'undefined') module.exports = DATA;\n",
         encoding="utf-8")
     print(f"Wrote {OUT.name}: {len(names)} species")

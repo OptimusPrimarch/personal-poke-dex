@@ -9,7 +9,7 @@ A small page that answers one question: **given where I am and what I've unlocke
 
 ### On a phone
 
-Once GitHub Pages is on (**Settings > Pages**, branch `main`, folder `/ (root)`), the tracker lives at <https://optimusprimarch.github.io/personal-poke-dex/>. Open it on the phone and add it to the home screen. After the first visit it opens without a signal.
+The tracker is hosted on Netlify at <https://thepokedextracker.netlify.app/>, which republishes whenever `main` changes. Open it on the phone and add it to the home screen. After the first visit it opens without a signal.
 
 On iPhone, the home-screen icon keeps its own save, separate from Safari. Add the icon first, then load your save file from inside it.
 

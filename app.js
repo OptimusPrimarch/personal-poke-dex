@@ -33,6 +33,9 @@
 
   let save = load();
   let tab = 'here';
+  let foeText = '';
+  let foeDex = null;
+  let pickedType = null;
   let filters = { text: '', show: 'missing', range: 'kanto' };
 
   /** Makes a change, saves it, redraws, and offers Undo when there is a message. */
@@ -159,6 +162,75 @@
       <div id="dex-list">${dexList(have, caught)}</div>`;
   }
 
+  // ---------- Types ----------
+
+  const chip = type => `<span class="type t-${type.toLowerCase()}">${type}</span>`;
+  const chips = types => `<span class="types">${types.map(chip).join('')}</span>`;
+  /** One labelled line of types, or nothing if there are none. */
+  const matchRow = (label, types) => (types.length ? `<div class="match"><dt>${label}</dt><dd>${chips(types)}</dd></div>` : '');
+  const TIMES = { 4: '4×', 2: '2×', 0.5: '½×', 0.25: '¼×', 0: 'No effect' };
+
+  function abilityNote({ ability, maybe }, name) {
+    const effects = {
+      'Levitate': 'Ground moves never hit', 'Flash Fire': 'Fire moves do nothing', 'Water Absorb': 'Water moves heal it',
+      'Volt Absorb': 'Electric moves heal it', 'Thick Fat': 'Fire and Ice moves do half as much', 'Wonder Guard': 'only super-effective moves hurt it',
+    };
+    if (ability) return `<p class="note">${name} has ${ability}: ${effects[ability]}. That’s counted above.</p>`;
+    return maybe ? `<p class="note">Some ${name} have ${maybe}: then ${effects[maybe]}. That’s not counted above.</p>` : '';
+  }
+
+  function foeCard(dex) {
+    const foe = L.foe(dex);
+    const at = m => foe.taken.filter(t => t.multiplier === m).map(t => t.type);
+    const rows = (...ms) => ms.map(m => matchRow(TIMES[m], at(m))).join('');
+    const good = rows(4, 2);
+    const bad = rows(0.5, 0.25, 0);
+    return `<section class="foe"><div class="mon">${sprite(dex)}<span class="text"><span class="name">${nameOf(dex)}</span>${chips(foe.types)}</span></div>
+      <h2>Use these moves</h2>${good ? `<dl>${good}</dl>` : '<p class="lede">Nothing is extra strong against it.</p>'}
+      ${bad ? `<h2>Avoid these moves</h2><dl>${bad}</dl>` : ''}
+      <h2>Keep these Pokémon back</h2>${foe.threatens.length ? `<p class="lede">Its own-type moves hit them hard. It may know other moves too.</p>${chips(foe.threatens)}` : '<p class="lede">Its own-type moves aren’t extra strong against anything.</p>'}
+      ${abilityNote(foe, nameOf(dex))}</section>`;
+  }
+
+  function foeResult() {
+    if (foeDex) return foeCard(foeDex);
+    if (!foeText.trim()) return '';
+    const found = L.findPokemon(foeText);
+    if (!found.length) return '<p class="lede">No matches.</p>';
+    return list(found.slice(0, 6).map(d => `<li><button class="mon pick" data-foe="${d}">${sprite(d)}<span class="text"><span class="name">${nameOf(d)}</span></span></button></li>`))
+      + (found.length > 6 ? `<p class="lede">And ${found.length - 6} more. Keep typing to narrow it down.</p>` : '');
+  }
+
+  function typeCard(type) {
+    const attack = m => L.TYPES.filter(d => L.effect(type, [d]) === m);
+    const defend = m => L.TYPES.filter(a => L.effect(a, [type]) === m);
+    const block = (title, rows) => `<h2>${title}</h2><dl>${rows || '<p class="lede">Normal damage across the board.</p>'}</dl>`;
+    return `<section class="foe">${block(`Using ${type} moves`, matchRow('Strong against', attack(2)) + matchRow('Weak against', attack(0.5)) + matchRow('No effect on', attack(0)))}
+      ${block(`Facing a ${type} type`, matchRow('Hit it with', defend(2)) + matchRow('Avoid', defend(0.5)) + matchRow('No effect', defend(0)))}</section>`;
+  }
+
+  function typeGrid() {
+    const mark = { 2: ['good', '2'], 0.5: ['bad', '½'], 0: ['none', '0'] };
+    const head = L.TYPES.map(t => `<th scope="col" class="t-${t.toLowerCase()}"><span>${t}</span></th>`).join('');
+    const rows = L.TYPES.map(a => `<tr><th scope="row" class="t-${a.toLowerCase()}">${a}</th>${L.TYPES.map(d => {
+      const [cls, text] = mark[L.effect(a, [d])] || ['', ''];
+      return `<td class="${cls}">${text}</td>`;
+    }).join('')}</tr>`).join('');
+    return `<details class="fold" id="fold-grid"><summary>Full chart</summary>
+      <p class="lede">Find the move’s type on the left, then read across to the target. 2 is double damage, ½ is half, 0 is none, and blank is normal.<span class="phone-only"> Swipe the chart sideways for the rest.</span></p>
+      <div class="grid"><table><thead><tr><td></td>${head}</tr></thead><tbody>${rows}</tbody></table></div></details>`;
+  }
+
+  function typesView() {
+    return `<h1><label for="foe-text">Who are you up against?</label></h1>
+      <input type="search" id="foe-text" placeholder="Pokémon name" autocomplete="off" autocorrect="off" spellcheck="false">
+      <div id="foe-result" aria-live="polite">${foeResult()}</div>
+      <h2 class="or">Or look up a type</h2>
+      <div class="picker">${L.TYPES.map(t => `<button id="type-${t}" class="type t-${t.toLowerCase()}" data-type="${t}" aria-pressed="${t === pickedType}">${t}</button>`).join('')}</div>
+      <div id="type-result" aria-live="polite">${pickedType ? typeCard(pickedType) : ''}</div>
+      ${typeGrid()}`;
+  }
+
   function progressView(have) {
     const badge = ([id, item]) => `<button id="item-${id}" data-item="${id}" aria-pressed="${have.has(id)}">${item.name}</button>`;
     const row = ([id, item]) => {
@@ -195,9 +267,10 @@
     const kanto = game.caught.filter(d => d <= 151).length;
     $('#count').innerHTML = `<b>${kanto}</b> of 151 caught`;
 
-    const views = { here: hereView, next: nextView, dex: dexView };
+    const views = { here: hereView, next: nextView, dex: dexView, types: typesView };
     if (views[tab]) $('#view').innerHTML = views[tab](game, have, caught);
     if ($('#dex-text')) $('#dex-text').value = filters.text;
+    if ($('#foe-text')) $('#foe-text').value = foeText;
     $('#progress').innerHTML = progressView(have);
 
     openFolds.forEach(id => { const d = id && document.getElementById(id); if (d) d.open = true; });
@@ -232,6 +305,8 @@
     if (b.dataset.tab) { tab = b.dataset.tab; draw(); scrollTo(0, 0); }
     if (b.dataset.go) { tab = 'here'; change(g => { g.area = b.dataset.go; }); scrollTo(0, 0); }
     if (b.dataset.item) toggleItem(b.dataset.item);
+    if (b.dataset.foe) { foeDex = Number(b.dataset.foe); foeText = nameOf(foeDex); draw(); }
+    if (b.dataset.type) { pickedType = b.dataset.type === pickedType ? null : b.dataset.type; draw(); }
     if (b.id === 'export') exportFile();
     if (b.id === 'import') $('#file').click();
   });
@@ -250,6 +325,12 @@
   });
 
   document.addEventListener('input', event => {
+    if (event.target.id === 'foe-text') {
+      foeText = event.target.value;
+      const found = L.findPokemon(foeText);
+      foeDex = found.length === 1 ? found[0] : null;
+      $('#foe-result').innerHTML = foeResult();
+    }
     if (event.target.id !== 'dex-text') return;
     filters.text = event.target.value;
     const [, have, caught] = current();

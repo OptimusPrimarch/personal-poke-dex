@@ -88,3 +88,39 @@ test('both games together cover the Kanto dex except Mew', () => {
   const gaps = NAMES.slice(0, 151).filter((_, i) => !all.includes(i + 1));
   assert.deepEqual(gaps, ['Mew']);
 });
+
+const at = (name, multiplier) => L.foe(dex(name)).taken.filter(t => t.multiplier === multiplier).map(t => t.type).sort();
+
+test('type matchups follow the Generation 3 chart', () => {
+  assert.equal(L.TYPES.length, 17);
+  assert.equal(L.effect('Ghost', ['Steel']), 0.5);
+  assert.equal(L.effect('Dark', ['Steel']), 0.5);
+  assert.equal(L.effect('Ghost', ['Psychic']), 2);
+  assert.equal(L.effect('Ice', ['Fire']), 0.5);
+  assert.deepEqual(L.foe(dex('Clefairy')).types, ['Normal']);
+  assert.deepEqual(L.foe(dex('Magnemite')).types, ['Electric', 'Steel']);
+});
+
+test('two types multiply together', () => {
+  assert.deepEqual(at('Charizard', 4), ['Rock']);
+  assert.deepEqual(at('Charizard', 0), ['Ground']);
+  assert.deepEqual(at('Dragonite', 4), ['Ice']);
+  assert.deepEqual(at('Gyarados', 4), ['Electric']);
+  assert.deepEqual(L.foe(dex('Bulbasaur')).threatens, ['Water', 'Grass', 'Ground', 'Rock']);
+});
+
+test('abilities change matchups when they are certain, and are flagged when not', () => {
+  assert.ok(at('Gengar', 0).includes('Ground'));
+  assert.ok(at('Koffing', 0).includes('Ground'));
+  assert.equal(L.foe(dex('Lapras')).maybe, 'Water Absorb');
+  assert.equal(L.foe(dex('Vaporeon')).ability, 'Water Absorb');
+});
+
+test('Pokémon search forgives punctuation and puts name starts first', () => {
+  const found = text => L.findPokemon(text).map(d => NAMES[d - 1]);
+  assert.deepEqual(found('mr mime'), ['Mr. Mime']);
+  assert.deepEqual(found('farfetchd'), ['Farfetch’d']);
+  assert.deepEqual(found('nidoran f'), ['Nidoran♀']);
+  assert.deepEqual(found('mew'), ['Mewtwo', 'Mew']);
+  assert.deepEqual(found('?'), []);
+});

@@ -3,7 +3,7 @@
 // and `version` is 'fire' or 'leaf'.
 (function (root) {
   const node = typeof module !== 'undefined';
-  const { NAMES, EVOLUTIONS, WILD } = node ? require('./data.js') : DATA;
+  const { NAMES, EVOLUTIONS, WILD, TYPES, MATCHUPS, SPECIES_TYPES, TYPE_ABILITIES } = node ? require('./data.js') : DATA;
   const { ITEMS, METHODS, AREAS, BREEDING } = node ? require('./rules.js') : RULES;
 
   /** Which of `needs` are still missing. An HM also needs its badge. */
@@ -131,6 +131,45 @@
     return [...set].sort((a, b) => a - b);
   }
 
-  const api = { NAMES, missing, withPrerequisites, sources, lookout, nextAreas, evolvable, obtainable, areaIndex, waysToGet, trackable };
+  // ---------- Type matchups ----------
+
+  /** Damage multiplier for a move of one type against a Pokémon with these types. */
+  const effect = (attack, defenders) => defenders.reduce((m, d) => m * (MATCHUPS[attack][d] ?? 1), 1);
+
+  /** The multiplier once the defender's ability is counted. */
+  function withAbility(ability, attack, multiplier) {
+    const immune = { 'Levitate': 'Ground', 'Flash Fire': 'Fire', 'Water Absorb': 'Water', 'Volt Absorb': 'Electric' };
+    if (immune[ability] === attack) return 0;
+    if (ability === 'Thick Fat' && ['Fire', 'Ice'].includes(attack)) return multiplier / 2;
+    if (ability === 'Wonder Guard' && multiplier < 2) return 0;
+    return multiplier;
+  }
+
+  /**
+   * How every move type does against one Pokémon. An ability it always has is
+   * already counted; one it only might have is returned as `maybe`.
+   */
+  function foe(dex) {
+    const types = SPECIES_TYPES[dex - 1].map(i => TYPES[i]);
+    const [ability, always] = TYPE_ABILITIES[dex] || [];
+    const taken = TYPES.map(type => {
+      const multiplier = effect(type, types);
+      return { type, multiplier: always ? withAbility(ability, type, multiplier) : multiplier };
+    });
+    // Types on your side that its own-type moves would hit hard.
+    const threatens = TYPES.filter(d => types.some(t => effect(t, [d]) > 1));
+    return { types, taken, threatens, ability: always ? ability : null, maybe: always ? null : ability || null };
+  }
+
+  /** Names that match what was typed, ignoring punctuation; best matches first. */
+  function findPokemon(text) {
+    const plain = s => s.toLowerCase().normalize('NFD').replace('♀', 'f').replace('♂', 'm').replace(/[^a-z0-9]/g, '');
+    const wanted = plain(text);
+    if (!wanted) return [];
+    const hits = NAMES.map((name, i) => ({ dex: i + 1, at: String(i + 1) === wanted ? 0 : plain(name).indexOf(wanted) }));
+    return hits.filter(h => h.at >= 0).sort((a, b) => (a.at > 0) - (b.at > 0) || a.dex - b.dex).map(h => h.dex);
+  }
+
+  const api = { TYPES, effect, foe, findPokemon, NAMES, missing, withPrerequisites, sources, lookout, nextAreas, evolvable, obtainable, areaIndex, waysToGet, trackable };
   if (node) module.exports = api; else root.LOGIC = api;
 })(typeof window !== 'undefined' ? window : globalThis);
